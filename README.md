@@ -46,6 +46,20 @@ exports the trigger phrase for the prompt side.
 
 LoRA files are cached per path+mtime (4 entries) because each one is ~230 MB.
 
+### strengths: which knob does anything
+
+- `strength_model` — how hard the style is applied to the diffusion model. This is
+  the only real control: 0 = style off, 1.0 = as trained (node default 1.1),
+  negative inverts, much above ~1.5 starts to burn.
+- `strength_clip` — the same for text-encoder weights. **Inert for this archive**:
+  all 988 files hold 528 `diffusion_model.*` tensors and *zero* text-encoder
+  tensors, so no value of it changes the output (verified: `0` vs `8` renders byte
+  identical). The prompt side of the style is carried by the trigger phrase. The
+  node still applies it when a CLIP is wired, and applies `0` when none is.
+
+A/B note: the first render after a model load can differ slightly from later ones
+while the model warms up — run each side twice before trusting a diff.
+
 ## Weights: fetching / restoring
 
 `scripts/fetch_styles.py` re-downloads the weights from the archive (or a mirror)

@@ -139,6 +139,9 @@ class Krea2StyleLoader:
             },
             "optional": {
                 "clip": ("CLIP",),
+                # Every style in this archive is diffusion_model-only (528 tensors,
+                # zero text-encoder ones), so strength_clip cannot change the image.
+                # It is applied only when a CLIP is wired, for other LoRAs' sake.
                 "strength_clip": ("FLOAT", {"default": 1.0, "min": -100.0, "max": 100.0,
                                             "step": 0.01}),
             },
