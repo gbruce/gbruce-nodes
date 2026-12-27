@@ -1,7 +1,28 @@
-# gbruce_nodes package
-# Minimal package exposing the custom node(s).
-__version__ = "0.1.0"
+# gbruce_nodes - ComfyUI custom node pack
+# Minimal package exposing the custom node(s) plus the Krea 2 style catalogue.
+__version__ = "0.2.0"
 
 from .minimal_node import EchoNode, VersionNode
+from .krea2_styles import NODE_CLASS_MAPPINGS as KREA2_NODES
+from .krea2_styles import NODE_DISPLAY_NAME_MAPPINGS as KREA2_DISPLAY
 
-__all__ = ["EchoNode", "VersionNode"]
+NODE_CLASS_MAPPINGS = {
+    "EchoNode": EchoNode,
+    "VersionNode": VersionNode,
+    **KREA2_NODES,
+}
+
+NODE_DISPLAY_NAME_MAPPINGS = {
+    "EchoNode": "Echo (gbruce)",
+    "VersionNode": "gbruce-nodes version",
+    **KREA2_DISPLAY,
+}
+
+__all__ = [
+    "NODE_CLASS_MAPPINGS",
+    "NODE_DISPLAY_NAME_MAPPINGS",
+    "EchoNode",
+    "VersionNode",
+    "__version__",
+]
+

@@ -1,0 +1,74 @@
+# gbruce-nodes
+
+ComfyUI custom node pack.
+
+## Krea 2 style catalogue (`krea2_styles.py`)
+
+Nodes for the [k2styles/krea-2-style-loras-archive](https://huggingface.co/k2styles/krea-2-style-loras-archive)
+— **988 style LoRAs** for `krea/Krea-2-Turbo`. Each style's trigger phrase is
+copied from the archive's own README frontmatter (`instance_prompt`) into
+`styles.json`, so no node ever invents one and nothing is fetched at run time.
+
+Weights go in:
+
+```
+<comfy>/models/loras/krea2/styles/<style>.safetensors
+```
+
+Only the `*-comfy.safetensors` variants are used (the archive remaps
+`base_model.model.` to `diffusion_model.` for ComfyUI); they are re-named to
+`<style>.safetensors`.
+
+### Nodes (category `Krea2`)
+
+| node | inputs | outputs |
+|---|---|---|
+| **Krea2 Style LoRA (load + trigger)** | `model`, `style`, `strength_model` (1.1 default), optional `clip` / `strength_clip` | `model`, `clip`, `trigger` |
+| **Krea2 Prompt + Trigger** | `text`, `trigger` (link from the loader), `position`, `skip_if_present` | `text` |
+| **Krea2 Style Prompt** | `text`, `style`, `position`, optional `trigger_override` | `text` |
+| **Krea2 Style Strings** | `style`, optional `trigger_override` | `lora_name`, `trigger`, `title` |
+| **Krea2 Style List** | `include_triggers` | UI text of the whole catalogue |
+
+Typical wiring:
+
+```
+UNETLoader ──model──> Krea2 Style LoRA (load + trigger) ──model──> KSampler
+                              └──trigger──> Krea2 Prompt + Trigger ──text──> CLIPTextEncode
+```
+
+### Why a loader node and not "just the name"
+ComfyUI validates a linked combo input against its option list, so a `STRING`
+output **cannot** be wired into `LoraLoader.lora_name` — the queue fails with
+`return_type_mismatch ... received_type(STRING) mismatch input_type([...])`.
+`Krea2StyleLoader` applies the LoRA itself (resolving the filename through
+`folder_paths.get_filename_list("loras")`, exactly like the built-in loader) and
+exports the trigger phrase for the prompt side.
+
+LoRA files are cached per path+mtime (4 entries) because each one is ~230 MB.
+
+## Weights: fetching / restoring
+
+`scripts/fetch_styles.py` re-downloads the weights from the archive (or a mirror)
+using `styles.json`, which carries each style's `src` path, byte size and
+**sha256**, so a restored copy is verified before it lands:
+
+```
+python scripts/fetch_styles.py                        # -> D:\stability-matrix\Data\Models\Lora\krea2\styles
+python scripts/fetch_styles.py --dest D:/some/where   # any ComfyUI loras dir
+python scripts/fetch_styles.py --only neon --workers 8
+```
+
+Resumable (`.part` + HTTP Range), single-instance, verifies sha256, stops if free
+space drops below `--min-free-gb`.
+
+## Licence
+
+This repo's *code* is yours to use freely. The **LoRA weights are not** part of
+this repo: they come from `k2styles/krea-2-style-loras-archive` and are released
+under the **Krea 2 Community License**
+([license text](https://huggingface.co/krea/Krea-2-LoRA-impressionist/blob/main/LICENSE.pdf)).
+`styles.json` only stores metadata (names, trigger phrases, sizes, hashes) - it
+contains no model weights. Respect that licence if you re-host anything.
+
+## Echo / Version
+Original minimal nodes (`EchoNode`, `VersionNode`).
