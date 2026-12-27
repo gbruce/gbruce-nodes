@@ -138,12 +138,12 @@ class Krea2StyleLoader:
                                              "step": 0.01}),
             },
             "optional": {
+                # Passthrough only: every style in this archive is
+                # diffusion_model-only (528 tensors, zero text-encoder ones), so
+                # there is nothing a clip strength could scale.  The clip is
+                # accepted so the node can sit inline in a chain, and handed back
+                # untouched - it is deliberately NOT a strength knob.
                 "clip": ("CLIP",),
-                # Every style in this archive is diffusion_model-only (528 tensors,
-                # zero text-encoder ones), so strength_clip cannot change the image.
-                # It is applied only when a CLIP is wired, for other LoRAs' sake.
-                "strength_clip": ("FLOAT", {"default": 1.0, "min": -100.0, "max": 100.0,
-                                            "step": 0.01}),
             },
         }
 
@@ -159,15 +159,15 @@ class Krea2StyleLoader:
     DESCRIPTION = ("Krea 2 style LoRA from the k2styles archive. Pick a style, get MODEL + "
                    "trigger phrase. Weights: models/loras/krea2/styles/.")
 
-    def load(self, model, style, strength_model=1.1, clip=None, strength_clip=1.0):
+    def load(self, model, style, strength_model=1.1, clip=None):
         import comfy.sd
 
         lora_name = resolve_lora_name(style)
         lora, meta = load_lora_file(lora_name)
+        # 0.0 on the clip side always: these LoRAs carry no text-encoder tensors,
+        # so a second strength only invited people to tune a knob that does nothing.
         model_lora, clip_lora = comfy.sd.load_lora_for_models(
-            model, clip, lora, strength_model,
-            strength_clip if clip is not None else 0.0,
-            lora_metadata=meta,
+            model, clip, lora, strength_model, 0.0, lora_metadata=meta,
         )
         return (model_lora, clip_lora, style_trigger(style))
 

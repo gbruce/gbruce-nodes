@@ -23,7 +23,7 @@ Only the `*-comfy.safetensors` variants are used (the archive remaps
 
 | node | inputs | outputs |
 |---|---|---|
-| **Krea2 Style LoRA (load + trigger)** | `model`, `style`, `strength_model` (1.1 default), optional `clip` / `strength_clip` | `model`, `clip`, `trigger` |
+| **Krea2 Style LoRA (load + trigger)** | `model`, `style`, `strength_model` (1.1 default), optional `clip` (passthrough) | `model`, `clip`, `trigger` |
 | **Krea2 Prompt + Trigger** | `text`, `trigger` (link from the loader), `position`, `skip_if_present` | `text` |
 | **Krea2 Style Prompt** | `text`, `style`, `position`, optional `trigger_override` | `text` |
 | **Krea2 Style Strings** | `style`, optional `trigger_override` | `lora_name`, `trigger`, `title` |
@@ -49,13 +49,15 @@ LoRA files are cached per path+mtime (4 entries) because each one is ~230 MB.
 ### strengths: which knob does anything
 
 - `strength_model` — how hard the style is applied to the diffusion model. This is
-  the only real control: 0 = style off, 1.0 = as trained (node default 1.1),
+  the only strength knob: 0 = style off, 1.0 = as trained (node default 1.1),
   negative inverts, much above ~1.5 starts to burn.
-- `strength_clip` — the same for text-encoder weights. **Inert for this archive**:
-  all 988 files hold 528 `diffusion_model.*` tensors and *zero* text-encoder
-  tensors, so no value of it changes the output (verified: `0` vs `8` renders byte
-  identical). The prompt side of the style is carried by the trigger phrase. The
-  node still applies it when a CLIP is wired, and applies `0` when none is.
+- **There is no `strength_clip`.** All 988 files hold 528 `diffusion_model.*`
+  tensors and *zero* text-encoder tensors, so a clip strength could not change a
+  single pixel (measured: `0` and `8` render byte-identical, while
+  `strength_model` 1.1 vs 0 moves 96.6 % of pixels). The optional `clip` input
+  exists only as a passthrough so the node can sit inline between `CLIPLoader` and
+  `CLIPTextEncode`, and it is returned untouched. A style's prompt side is the
+  trigger phrase, not a patched text encoder.
 
 A/B note: the first render after a model load can differ slightly from later ones
 while the model warms up — run each side twice before trusting a diff.
