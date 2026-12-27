@@ -75,6 +75,12 @@ def get_one(args_and_item):
     tmp = target + ".part"
     want_size, want_sha = meta["size"], meta["sha256"]
     src = meta.get("src") or f"{stem}/{stem}-comfy.safetensors"
+    # A few styles ship truncated in the archive; their entries name the
+    # per-style mirror that carries the complete weights.  An explicit --repo
+    # still wins, so a full mirror of your own is honoured everywhere.
+    entry_repo = meta.get("repo")
+    if repo == DEFAULT_REPO and entry_repo:
+        repo = entry_repo
     url = f"https://huggingface.co/{repo}/resolve/main/{src}"
 
     if os.path.exists(target) and os.path.getsize(target) == want_size:

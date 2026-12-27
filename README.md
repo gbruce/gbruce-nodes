@@ -61,6 +61,44 @@ python scripts/fetch_styles.py --only neon --workers 8
 Resumable (`.part` + HTTP Range), single-instance, verifies sha256, stops if free
 space drops below `--min-free-gb`.
 
+### Truncated uploads in the archive (45 of 988)
+
+The archive uploaded **45 `-comfy` files without their full tensor data**: their
+safetensors header declares more bytes than the file contains, e.g.
+`azure-sunlit-storybook` is 323 MB while its header needs 469 MB. A sha256 check
+against the archive **passes** for these — the bytes really are what upstream
+published — and they only fail when loaded:
+
+```
+ValueError: Tensor 'diffusion_model.blocks.3.attn.gate.lora_B.weight'
+extends past the end of the file.
+```
+
+The per-style repos under [`ilkerzgi`](https://huggingface.co/ilkerzgi) carry the
+complete weights. Those 45 entries in `styles.json` therefore carry a `repo`
+field naming their per-style mirror, plus the mirror's `size` and `sha256`;
+`fetch_styles.py` honours it automatically (an explicit `--repo` still overrides).
+`Krea2StyleLoader` catches the load error and prints the repair command for the
+style you picked:
+
+```
+python scripts/fetch_styles.py --only azure-sunlit-storybook
+```
+
+Structural check for the whole catalogue (`need == file data` per header):
+
+```python
+import json, os, struct
+for f in sorted(os.listdir(dest)):
+    if f.endswith(".safetensors"):
+        with open(os.path.join(dest, f), "rb") as fh:
+            n = struct.unpack("<Q", fh.read(8))[0]
+            h = json.loads(fh.read(n))
+        need = max(v["data_offsets"][1] for k, v in h.items() if k != "__metadata__")
+        size = os.path.getsize(os.path.join(dest, f))
+        assert need == size - (8 + n), f
+```
+
 ## Licence
 
 This repo's *code* is yours to use freely. The **LoRA weights are not** part of

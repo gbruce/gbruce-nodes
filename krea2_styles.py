@@ -105,7 +105,18 @@ def load_lora_file(lora_name):
     hit = _CACHE.get(path)
     if hit and hit[0] == stamp:
         return hit[1], hit[2]
-    lora, meta = comfy.utils.load_torch_file(path, safe_load=True, return_metadata=True)
+    try:
+        lora, meta = comfy.utils.load_torch_file(path, safe_load=True, return_metadata=True)
+    except ValueError as exc:
+        mb = os.path.getsize(path) / 1e6
+        raise ValueError(
+            f"[Krea2Styles] {os.path.basename(path)} ({mb:.0f} MB) will not load: {exc}\n"
+            "The file is truncated or incomplete - up to 45 styles in the upstream archive were "
+            "uploaded without their full tensor data, so a matching sha256 does not imply a usable "
+            "LoRA. Repair it from the per-style mirror recorded in styles.json:\n"
+            "    python scripts/fetch_styles.py --only "
+            f"{os.path.splitext(os.path.basename(path))[0]}"
+        ) from None
     if len(_CACHE) >= _CACHE_MAX:
         _CACHE.pop(next(iter(_CACHE)))
     _CACHE[path] = (stamp, lora, meta)
