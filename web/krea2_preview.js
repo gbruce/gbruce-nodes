@@ -76,20 +76,21 @@ function setup(node) {
   if (s.img) return;
 
   const root = document.createElement("div");
+  // A fixed box, not height:100%.  Under Nodes 2.0 the row is already PREVIEW_H
+  // tall (computeSize -> widget sizing); a percentage height inside a flex/grid
+  // chain resolves against an auto parent and the image pushes out of the node.
   root.style.cssText = [
     "position:relative", "display:flex", "align-items:center", "justify-content:center",
-    "width:100%", "height:100%", "min-height:60px", "overflow:hidden", "border-radius:4px",
-    "background:rgba(255,255,255,0.04)",
+    `width:100%`, `height:${PREVIEW_H}px`, "flex:0 0 auto", "overflow:hidden",
+    "border-radius:4px", "background:rgba(255,255,255,0.04)",
   ].join(";");
-  // Nodes 2.0 sizes a DOM widget from these CSS vars (DOMWidgetImpl.computeLayoutSize),
-  // so the Vue node grows to make room instead of letting the image overflow it.
-  root.style.setProperty("--comfy-widget-height", `${PREVIEW_H}px`);
-  root.style.setProperty("--comfy-widget-min-height", `${PREVIEW_H}px`);
 
   const img = document.createElement("img");
   img.draggable = false;
-  img.style.cssText =
-    "max-width:100%;max-height:100%;object-fit:contain;display:block;border-radius:4px;";
+  img.style.cssText = [
+    "width:100%", "height:100%", "min-height:0", "object-fit:contain",
+    "display:block", "border-radius:4px",
+  ].join(";");
   img.alt = "";
 
   const note = document.createElement("div");
@@ -121,10 +122,6 @@ function setup(node) {
     hideOnZoom: false,
     serialize: false,
     vueNodeRenderer: "native",
-    // Nodes 2.0 asks the widget for its height (DOMWidgetImpl.computeLayoutSize)
-    getHeight: () => PREVIEW_H,
-    getMinHeight: () => PREVIEW_H,
-    getMaxHeight: () => PREVIEW_H,
   });
   widget.serialize = false;
   widget.options.serialize = false;
