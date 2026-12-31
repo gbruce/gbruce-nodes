@@ -81,6 +81,10 @@ function setup(node) {
     "width:100%", "height:100%", "min-height:60px", "overflow:hidden", "border-radius:4px",
     "background:rgba(255,255,255,0.04)",
   ].join(";");
+  // Nodes 2.0 sizes a DOM widget from these CSS vars (DOMWidgetImpl.computeLayoutSize),
+  // so the Vue node grows to make room instead of letting the image overflow it.
+  root.style.setProperty("--comfy-widget-height", `${PREVIEW_H}px`);
+  root.style.setProperty("--comfy-widget-min-height", `${PREVIEW_H}px`);
 
   const img = document.createElement("img");
   img.draggable = false;
@@ -117,6 +121,10 @@ function setup(node) {
     hideOnZoom: false,
     serialize: false,
     vueNodeRenderer: "native",
+    // Nodes 2.0 asks the widget for its height (DOMWidgetImpl.computeLayoutSize)
+    getHeight: () => PREVIEW_H,
+    getMinHeight: () => PREVIEW_H,
+    getMaxHeight: () => PREVIEW_H,
   });
   widget.serialize = false;
   widget.options.serialize = false;
