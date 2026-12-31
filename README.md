@@ -83,9 +83,30 @@ it bigger — it fits to width and keeps one node-width of the frame.
 - Served by the pack's own routes: `GET /krea2/preview/info/<style>` (count) and
   `GET /krea2/preview/<style>/<n>` (the webp) — served straight off disk, so the
   node only requests what it draws.
-- Purely a canvas decoration: nothing enters the graph, no outputs, no effect on
-  a render. With no previews installed the node says
+- Nothing enters the graph: no outputs, `serialize: false`, no effect on a render.
+  With no previews installed the node says
   `no preview - run scripts/fetch_previews.py`.
+- It is a **DOM widget**, not a canvas drawing: under Nodes 2.0 the node body is
+  real DOM and canvas paint lands behind it. The same widget therefore also shows
+  up in **app mode** (`web/krea2_preview.js` mirrors the picture into the app's
+  own row if the hand-off misses), and stays click-to-cycle there.
+
+### app mode: drop and paste files onto app inputs (`web/app_mode_drop_paste.js`)
+
+ComfyUI's file handling is graph-level — a drop reaches a node through the canvas
+(`node.onDragDrop`) and a paste through `usePaste`, which needs a canvas
+selection. In app mode the app panel covers the graph, so both die and an image
+input can only be changed with the *choose file to upload* button.
+
+This extension routes window-level `drop` and `paste` in app mode to the node
+owning the app row, through `node.pasteFiles(files)` — the same path the picker
+and the in-graph drop use, so validation, upload, widget value and preview all
+behave identically. Drop targets the row under the pointer; paste targets the
+hovered row, else the only media node in the app.
+
+- No node type in particular: any node with an upload widget works (image, video,
+  audio).
+- Outside app mode it does nothing — the graph's own handling is untouched.
 
 ## Weights: fetching / restoring
 
