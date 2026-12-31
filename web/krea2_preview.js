@@ -130,6 +130,12 @@ function setup(node) {
   widget.width = null;
   widget.computedHeight = PREVIEW_H + 2 * (widget.margin ?? 10);
 
+  // A node created before the widget existed is too short for it: the picture
+  // then hangs out of the bottom of the node.  Grow to computeSize (which now
+  // includes the preview) without shrinking a node the user has sized himself.
+  const needed = node.computeSize();
+  if (node.size[1] < needed[1] - 1) node.setSize([node.size[0], needed[1]]);
+
   hookWidget(node);
   load(node);
 }
