@@ -295,6 +295,74 @@ def _merge(text, trigger, position="append", skip_if_present=True):
     return f"{prompt}, {trigger}"
 
 
+# ------------------------------------------------------------------- previews
+# Each style ships six example renders on the original site (images/ex_1..6.png).
+# scripts/fetch_previews.py downloads them once as 512 px WebP, and the node's
+# frontend extension draws them under the widgets.  Two routes feed it.
+PREVIEW_MAX = 6
+
+
+def preview_root():
+    """Preview directory: env override, else beside the style weights."""
+    env = os.environ.get("KREA2_PREVIEW_DIR")
+    if env:
+        return env
+    try:
+        import folder_paths  # only importable inside ComfyUI
+        path = folder_paths.get_full_path("loras", resolve_lora_name(KEYS[0]))
+        if path:
+            # .../loras/krea2/styles/<style>.safetensors -> .../loras/krea2/previews
+            return os.path.join(os.path.dirname(os.path.dirname(path)), "previews")
+    except Exception:
+        pass
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "previews")
+
+
+def preview_files(style):
+    """Existing example renders for a style, index-ordered (1.webp, 2.webp, ...)."""
+    folder = os.path.join(preview_root(), style)
+    if not os.path.isdir(folder):
+        return []
+    found = []
+    for n in range(1, PREVIEW_MAX + 1):
+        candidate = os.path.join(folder, f"{n}.webp")
+        if os.path.isfile(candidate):
+            found.append(candidate)
+    return found
+
+
+def register_preview_routes():
+    try:
+        from aiohttp import web
+        from server import PromptServer
+    except Exception:
+        return  # imported outside ComfyUI (tests / tooling) - nothing to hook
+
+    routes = PromptServer.instance.routes
+
+    @routes.get("/krea2/preview/info/{style}")
+    async def _krea2_preview_info(request):
+        style = request.match_info["style"]
+        return web.json_response({"count": len(preview_files(style))})
+
+    @routes.get("/krea2/preview/{style}/{n}")
+    async def _krea2_preview_image(request):
+        files = preview_files(request.match_info["style"])
+        try:
+            n = int(request.match_info["n"])
+        except ValueError:
+            raise web.HTTPNotFound()
+        if not 1 <= n <= len(files):
+            raise web.HTTPNotFound()
+        return web.FileResponse(files[n - 1],
+                                headers={"Cache-Control": "public, max-age=86400"})
+
+    print(f"[Krea2Styles] preview routes live, root: {preview_root()}")
+
+
+register_preview_routes()
+
+
 NODE_CLASS_MAPPINGS = {
     "Krea2StyleLoader": Krea2StyleLoader,
     "Krea2PromptMerge": Krea2PromptMerge,

@@ -62,6 +62,30 @@ LoRA files are cached per path+mtime (4 entries) because each one is ~230 MB.
 A/B note: the first render after a model load can differ slightly from later ones
 while the model warms up — run each side twice before trusting a diff.
 
+### previews: see the style before you render
+
+Each style directory in the archive ships six example renders
+(`images/ex_1..6.png`) — the pictures the original site shows for that style.
+Fetch them once, downscaled to 512 px WebP (~35 KB each, ~230 KB per style):
+
+```
+python scripts/fetch_previews.py            # all 988, resumable, 12 workers
+python scripts/fetch_previews.py --only azure-sunlit
+```
+
+`Krea2StyleLoader` then draws the first example under its widgets, with a `1/6`
+counter; **click the picture to cycle** through the rest. Resize the node to make
+it bigger — it fits to width and keeps one node-width of the frame.
+
+- Files land in `<models>/loras/krea2/previews/<style>/<n>.webp`. Point the node
+  somewhere else with `KREA2_PREVIEW_DIR=/path/to/previews`.
+- Served by the pack's own routes: `GET /krea2/preview/info/<style>` (count) and
+  `GET /krea2/preview/<style>/<n>` (the webp) — served straight off disk, so the
+  node only requests what it draws.
+- Purely a canvas decoration: nothing enters the graph, no outputs, no effect on
+  a render. With no previews installed the node says
+  `no preview - run scripts/fetch_previews.py`.
+
 ## Weights: fetching / restoring
 
 `scripts/fetch_styles.py` re-downloads the weights from the archive (or a mirror)
