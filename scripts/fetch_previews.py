@@ -72,6 +72,7 @@ def one_style(style, root):
     out_dir = os.path.join(root, style)
     os.makedirs(out_dir, exist_ok=True)
     got = 0
+    misses = 0
     for n in range(1, 7):
         target = os.path.join(out_dir, f"{n}.webp")
         if os.path.exists(target) and os.path.getsize(target) > 1024:
@@ -80,28 +81,51 @@ def one_style(style, root):
             got += 1
             continue
         url = f"{BASE}/krea-2-{style}-lora/images/ex_{n}.png"
-        try:
-            with urllib.request.urlopen(
-                urllib.request.Request(url, headers=UA), timeout=90
-            ) as r:
-                raw = r.read()
-        except urllib.error.HTTPError as e:
-            if e.code == 404:          # some styles ship fewer examples
+        raw = None
+        for attempt, pause in enumerate((0, 4, 12, 30, 60)):
+            if pause:
+                time.sleep(pause)      # HF 429s anonymous bursts; back off and retry
+            try:
+                with urllib.request.urlopen(
+                    urllib.request.Request(url, headers=UA), timeout=90
+                ) as r:
+                    raw = r.read()
                 break
+            except urllib.error.HTTPError as e:
+                if e.code == 404:      # some styles ship fewer examples
+                    raw = b""
+                    break
+                if e.code in (429, 500, 502, 503, 504) and attempt < 4:
+                    continue
+                with lock:
+                    stats["fail"] += 1
+                return style, got, f"HTTP {e.code} on ex_{n}"
+            except Exception as e:      # network hiccup - leave a gap, resume later
+                if attempt < 4:
+                    continue
+                with lock:
+                    stats["fail"] += 1
+                return style, got, f"{type(e).__name__} on ex_{n}"
+        if raw is None:
             with lock:
                 stats["fail"] += 1
-            return style, got, f"HTTP {e.code} on ex_{n}"
-        except Exception as e:          # network hiccup - leave a gap, resume later
-            with lock:
-                stats["fail"] += 1
-            return style, got, f"{type(e).__name__} on ex_{n}"
+            return style, got, f"gave up on ex_{n}"
+        if not raw:
+            # 404: some styles have gaps or start at ex_2 (misty-ink-wash has no
+            # ex_1), so skip this index instead of abandoning the style.
+            misses += 1
+            if misses >= 3:
+                break
+            continue
+        misses = 0
         try:
             webp, size = convert(raw)
         except Exception as e:
             with lock:
                 stats["fail"] += 1
             return style, got, f"decode failed: {e}"
-        tmp = target + ".part"
+        # unique temp name: two overlapping runs must not fight over one .part
+        tmp = f"{target}.{os.getpid()}.{threading.get_ident()}.part"
         with open(tmp, "wb") as fh:
             fh.write(webp)
         os.replace(tmp, target)
@@ -117,6 +141,8 @@ def main():
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--only", default=None, help="substring filter on style name")
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--budget", type=float, default=0,
+                    help="stop starting new work after this many minutes (resumable)")
     args = ap.parse_args()
 
     root = args.out or default_root()
@@ -124,13 +150,21 @@ def main():
     styles = load_styles()
     if args.only:
         styles = [s for s in styles if args.only in s]
+
+    def have(style):
+        folder = os.path.join(root, style)
+        return len([f for f in os.listdir(folder) if f.endswith(".webp")]) if os.path.isdir(folder) else 0
+
+    # biggest gaps first: an interrupted run still makes visible progress
+    styles.sort(key=lambda s: (-have(s), s))
     if args.limit:
         styles = styles[: args.limit]
     log(f"{len(styles)} styles -> {root}")
 
     t0 = time.time()
     problems = []
-    with ThreadPoolExecutor(max_workers=args.workers) as ex:
+    ex = ThreadPoolExecutor(max_workers=args.workers)
+    with ex:
         futs = {ex.submit(one_style, s, root): s for s in styles}
         for i, fut in enumerate(as_completed(futs), 1):
             style, got, err = fut.result()
@@ -140,6 +174,11 @@ def main():
                 el = time.time() - t0
                 log(f"[{i}/{len(styles)}] new={stats['ok']} skip={stats['skip']} "
                     f"fail={stats['fail']} {el/60:.1f} min")
+            if args.budget and (time.time() - t0) / 60 > args.budget:
+                log("budget reached - cancelling the rest (re-run to resume)")
+                for f in futs:
+                    f.cancel()
+                break
     log(f"DONE new={stats['ok']} skip={stats['skip']} fail={stats['fail']} "
         f"in {(time.time()-t0)/60:.1f} min")
     if problems:

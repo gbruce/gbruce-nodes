@@ -64,9 +64,10 @@ while the model warms up — run each side twice before trusting a diff.
 
 ### previews: see the style before you render
 
-Each style directory in the archive ships six example renders
+Each style directory in the archive ships up to six example renders
 (`images/ex_1..6.png`) — the pictures the original site shows for that style.
-Fetch them once, downscaled to 512 px WebP (~35 KB each, ~230 KB per style):
+There are 4,948 of them in total (a few styles have gaps, e.g. `misty-ink-wash`
+starts at `ex_2`), and they fetch as 512 px WebP — 0.14 GB for all 988 styles:
 
 ```
 python scripts/fetch_previews.py            # all 988, resumable, 12 workers
