@@ -354,8 +354,11 @@ def register_preview_routes():
             raise web.HTTPNotFound()
         if not 1 <= n <= len(files):
             raise web.HTTPNotFound()
-        return web.FileResponse(files[n - 1],
-                                headers={"Cache-Control": "public, max-age=86400"})
+        # explicit type: Windows' mimetypes registry often does not know .webp
+        return web.FileResponse(files[n - 1], headers={
+            "Cache-Control": "public, max-age=86400",
+            "Content-Type": "image/webp",
+        })
 
     print(f"[Krea2Styles] preview routes live, root: {preview_root()}")
 
